@@ -190,3 +190,46 @@ def load_cached_records(city_id, start_date):
             history.append(entry)
 
     return history, forecast
+
+
+def get_city_weather(city_id, days_history=30):
+    city = db.session.get(City, city_id)
+    if not city:
+        return None
+
+    today = date.today()
+    start_date = today - timedelta(days=days_history)
+    end_date = today - timedelta(days=1)
+
+    is_offline = False
+    history, forecast = load_cached_records(city.id, start_date)
+
+    if not is_cache_valid(city) or (not history and not forecast):
+        try:
+            history_records = fetch_history(
+                city.latitude, city.longitude, start_date, end_date
+            )
+            forecast_records = fetch_forecast(city.latitude, city.longitude, days=7)
+
+            save_weather_records(city.id, history_records + forecast_records)
+            city.last_fetched_at = datetime.now(timezone.utc).replace(tzinfo=None)
+            db.session.commit()
+
+            history, forecast = load_cached_records(city.id, start_date)
+        except requests.RequestException:
+            # nu merge reteaua, folosim ultimele date salvate in sqlite
+            is_offline = True
+
+    return {
+        "city": {
+            "id": city.id,
+            "name": city.name,
+            "country": city.country or "",
+            "latitude": city.latitude,
+            "longitude": city.longitude,
+        },
+        "history": history,
+        "forecast": forecast,
+        "is_offline": is_offline,
+        "last_fetched_at": city.last_fetched_at.isoformat() if city.last_fetched_at else None,
+    }
