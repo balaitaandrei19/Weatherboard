@@ -1,7 +1,7 @@
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 import requests
 from config import Config
-from models import db, City
+from models import db, City, WeatherRecord
 
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
@@ -125,3 +125,68 @@ def fetch_history(latitude, longitude, start_date, end_date):
     }
     data = get_json(ARCHIVE_URL, params)
     return parse_daily_data(data, is_forecast=False)
+
+
+def is_cache_valid(city):
+    if not city.last_fetched_at:
+        return False
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    last_fetched = city.last_fetched_at.replace(tzinfo=None)
+    return (now - last_fetched) < timedelta(minutes=Config.CACHE_TTL_MINUTES)
+
+
+def save_weather_records(city_id, records):
+    for item in records:
+        existing = WeatherRecord.query.filter_by(
+            city_id=city_id,
+            record_date=item["record_date"],
+        ).first()
+
+        if existing:
+            existing.temp_max = item["temp_max"]
+            existing.temp_min = item["temp_min"]
+            existing.temp_mean = item["temp_mean"]
+            existing.precip_sum = item["precip_sum"]
+            existing.is_forecast = item["is_forecast"]
+        else:
+            rec = WeatherRecord(
+                city_id=city_id,
+                record_date=item["record_date"],
+                temp_max=item["temp_max"],
+                temp_min=item["temp_min"],
+                temp_mean=item["temp_mean"],
+                precip_sum=item["precip_sum"],
+                is_forecast=item["is_forecast"],
+            )
+            db.session.add(rec)
+
+    db.session.commit()
+
+
+def load_cached_records(city_id, start_date):
+    rows = (
+        WeatherRecord.query.filter(
+            WeatherRecord.city_id == city_id,
+            WeatherRecord.record_date >= start_date,
+        )
+        .order_by(WeatherRecord.record_date.asc())
+        .all()
+    )
+
+    history = []
+    forecast = []
+    for row in rows:
+        entry = {
+            "record_date": row.record_date.isoformat(),
+            "temp_max": row.temp_max,
+            "temp_min": row.temp_min,
+            "temp_mean": row.temp_mean,
+            "precip_sum": row.precip_sum,
+            "is_forecast": row.is_forecast,
+        }
+        if row.is_forecast:
+            forecast.append(entry)
+        else:
+            history.append(entry)
+
+    return history, forecast
