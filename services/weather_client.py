@@ -8,6 +8,7 @@ FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 
 DAILY_FIELDS = "temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum"
+CURRENT_FIELDS = "temperature_2m,precipitation,wind_speed_10m"
 
 
 def get_json(url, params):
@@ -233,3 +234,32 @@ def get_city_weather(city_id, days_history=30):
         "is_offline": is_offline,
         "last_fetched_at": city.last_fetched_at.isoformat() if city.last_fetched_at else None,
     }
+
+
+def fetch_current_multi(coords):
+    if not coords:
+        return []
+
+    lats = ",".join(str(c["lat"]) for c in coords)
+    lons = ",".join(str(c["lon"]) for c in coords)
+    params = {
+        "latitude": lats,
+        "longitude": lons,
+        "current": CURRENT_FIELDS,
+        "timezone": "auto",
+    }
+
+    data = get_json(FORECAST_URL, params)
+    # open-meteo intoarce dict pentru un singur punct si lista pentru mai multe
+    items = data if isinstance(data, list) else [data]
+
+    results = []
+    for item in items:
+        cur = item.get("current", {})
+        results.append({
+            "temp": cur.get("temperature_2m"),
+            "precip": cur.get("precipitation"),
+            "wind": cur.get("wind_speed_10m"),
+            "time": cur.get("time"),
+        })
+    return results
