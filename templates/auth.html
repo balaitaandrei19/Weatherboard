@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{# mode = "login" sau "register" #}
+{% set inregistrare = mode == "register" %}
+{% block title %}{{ "Cont nou" if inregistrare else "Autentificare" }} - WeatherBoard{% endblock %}
+
+{% block content %}
+<section class="card auth-card">
+  <h1>{{ "Cont nou" if inregistrare else "Autentificare" }}</h1>
+  <form method="post">
+    <label class="form-label" for="username">Nume de utilizator</label>
+    <input class="form-control" id="username" name="username" value="{{ request.form.get('username', '') }}" maxlength="80" autocomplete="username" required>
+    {% if inregistrare %}
+      <label class="form-label" for="email">Email</label>
+      <input class="form-control" id="email" name="email" type="email" value="{{ request.form.get('email', '') }}" maxlength="120" autocomplete="email" required>
+    {% endif %}
+    <label class="form-label" for="password">Parola</label>
+    <input class="form-control" id="password" name="password" type="password" autocomplete="{{ 'new-password' if inregistrare else 'current-password' }}" required>
+    <button class="btn btn-primary" type="submit">{{ "Creeaza contul" if inregistrare else "Intra in cont" }}</button>
+  </form>
+  <p class="muted">
+    {% if inregistrare %}Ai deja cont? <a href="/login">Autentifica-te</a>{% else %}Nu ai cont? <a href="/register">Creeaza unul</a>{% endif %}
+  </p>
+</section>
+{% endblock %}
