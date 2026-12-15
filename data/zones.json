@@ -1,0 +1,16 @@
+[
+  {"id": "buc", "name": "Bucuresti", "lat": 44.4268, "lon": 26.1025, "radius_km": 22},
+  {"id": "cluj", "name": "Cluj-Napoca", "lat": 46.7712, "lon": 23.6236, "radius_km": 18},
+  {"id": "tim", "name": "Timisoara", "lat": 45.7489, "lon": 21.2087, "radius_km": 18},
+  {"id": "iasi", "name": "Iasi", "lat": 47.1585, "lon": 27.6014, "radius_km": 16},
+  {"id": "cta", "name": "Constanta", "lat": 44.1598, "lon": 28.6348, "radius_km": 18},
+  {"id": "bv", "name": "Brasov", "lat": 45.6427, "lon": 25.5887, "radius_km": 16},
+  {"id": "crai", "name": "Craiova", "lat": 44.3302, "lon": 23.7949, "radius_km": 16},
+  {"id": "gal", "name": "Galati", "lat": 45.4353, "lon": 28.0080, "radius_km": 15},
+  {"id": "orad", "name": "Oradea", "lat": 47.0465, "lon": 21.9189, "radius_km": 15},
+  {"id": "sib", "name": "Sibiu", "lat": 45.7983, "lon": 24.1256, "radius_km": 14},
+  {"id": "ploi", "name": "Ploiesti", "lat": 44.9462, "lon": 26.0254, "radius_km": 14},
+  {"id": "bac", "name": "Bacau", "lat": 46.5670, "lon": 26.9146, "radius_km": 14},
+  {"id": "arad", "name": "Arad", "lat": 46.1866, "lon": 21.3123, "radius_km": 14},
+  {"id": "suc", "name": "Suceava", "lat": 47.6514, "lon": 26.2556, "radius_km": 14}
+]
