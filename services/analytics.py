@@ -38,6 +38,7 @@ def compute_summary_stats(records):
     }
 
 
+## E schimbata signatura functiei fata de document. Altfel, folosea Flask, cred. shi idk
 def evaluate_alerts(rules, daily):
     triggered = []
 
@@ -63,3 +64,43 @@ def evaluate_alerts(rules, daily):
                 })
 
     return triggered
+
+
+def compare_cities(cities, metric="temp_mean", start_date=None, end_date=None):
+    if not cities:
+        return None
+
+    all_dates = set()
+    for city in cities:
+        for day in city["daily"]:
+            all_dates.add(day[DATE_KEY])
+
+    dates = sorted(all_dates)
+    if start_date is not None:
+        dates = [d for d in dates if d >= start_date]
+    if end_date is not None:
+        dates = [d for d in dates if d <= end_date]
+
+    reference = None
+    result_cities = []
+
+    for index, city in enumerate(cities):
+        by_date = {day[DATE_KEY]: day.get(metric) for day in city["daily"]}
+        values = [by_date.get(d) for d in dates]
+
+        if index == 0:
+            reference = values
+
+        differences = [
+            round(v - ref, 2) if v is not None and ref is not None else None
+            for v, ref in zip(values, reference)
+        ]
+
+        result_cities.append({
+            "id": city["id"],
+            "name": city["name"],
+            "values": values,
+            "differences": differences,
+        })
+
+    return {"metric": metric, "dates": dates, "cities": result_cities}
