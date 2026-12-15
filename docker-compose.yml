@@ -1,0 +1,16 @@
+services:
+  web:
+    build: .
+    image: weatherboard
+    ports:
+      - "5000:8000"
+    environment:
+      # luat din fisierul .env sau din terminal; daca lipseste, ramane cel din config.py
+      - SECRET_KEY
+    volumes:
+      # baza SQLite ramane si dupa ce containerul e sters sau refacut
+      - weatherboard-data:/app/instance
+    restart: unless-stopped
+
+volumes:
+  weatherboard-data:
