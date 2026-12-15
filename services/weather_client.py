@@ -1,13 +1,14 @@
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 import requests
 from config import Config
-from models import db, City
+from models import db, City, WeatherRecord
 
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 
 DAILY_FIELDS = "temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum"
+CURRENT_FIELDS = "temperature_2m,precipitation,wind_speed_10m"
 
 
 def get_json(url, params):
@@ -125,3 +126,140 @@ def fetch_history(latitude, longitude, start_date, end_date):
     }
     data = get_json(ARCHIVE_URL, params)
     return parse_daily_data(data, is_forecast=False)
+
+
+def is_cache_valid(city):
+    if not city.last_fetched_at:
+        return False
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    last_fetched = city.last_fetched_at.replace(tzinfo=None)
+    return (now - last_fetched) < timedelta(minutes=Config.CACHE_TTL_MINUTES)
+
+
+def save_weather_records(city_id, records):
+    for item in records:
+        existing = WeatherRecord.query.filter_by(
+            city_id=city_id,
+            record_date=item["record_date"],
+        ).first()
+
+        if existing:
+            existing.temp_max = item["temp_max"]
+            existing.temp_min = item["temp_min"]
+            existing.temp_mean = item["temp_mean"]
+            existing.precip_sum = item["precip_sum"]
+            existing.is_forecast = item["is_forecast"]
+        else:
+            rec = WeatherRecord(
+                city_id=city_id,
+                record_date=item["record_date"],
+                temp_max=item["temp_max"],
+                temp_min=item["temp_min"],
+                temp_mean=item["temp_mean"],
+                precip_sum=item["precip_sum"],
+                is_forecast=item["is_forecast"],
+            )
+            db.session.add(rec)
+
+    db.session.commit()
+
+
+def load_cached_records(city_id, start_date):
+    rows = (
+        WeatherRecord.query.filter(
+            WeatherRecord.city_id == city_id,
+            WeatherRecord.record_date >= start_date,
+        )
+        .order_by(WeatherRecord.record_date.asc())
+        .all()
+    )
+
+    history = []
+    forecast = []
+    for row in rows:
+        entry = {
+            "record_date": row.record_date.isoformat(),
+            "temp_max": row.temp_max,
+            "temp_min": row.temp_min,
+            "temp_mean": row.temp_mean,
+            "precip_sum": row.precip_sum,
+            "is_forecast": row.is_forecast,
+        }
+        if row.is_forecast:
+            forecast.append(entry)
+        else:
+            history.append(entry)
+
+    return history, forecast
+
+
+def get_city_weather(city_id, days_history=30):
+    city = db.session.get(City, city_id)
+    if not city:
+        return None
+
+    today = date.today()
+    start_date = today - timedelta(days=days_history)
+    end_date = today - timedelta(days=1)
+
+    is_offline = False
+    history, forecast = load_cached_records(city.id, start_date)
+
+    if not is_cache_valid(city) or (not history and not forecast):
+        try:
+            history_records = fetch_history(
+                city.latitude, city.longitude, start_date, end_date
+            )
+            forecast_records = fetch_forecast(city.latitude, city.longitude, days=7)
+
+            save_weather_records(city.id, history_records + forecast_records)
+            city.last_fetched_at = datetime.now(timezone.utc).replace(tzinfo=None)
+            db.session.commit()
+
+            history, forecast = load_cached_records(city.id, start_date)
+        except requests.RequestException:
+            # nu merge reteaua, folosim ultimele date salvate in sqlite
+            is_offline = True
+
+    return {
+        "city": {
+            "id": city.id,
+            "name": city.name,
+            "country": city.country or "",
+            "latitude": city.latitude,
+            "longitude": city.longitude,
+        },
+        "history": history,
+        "forecast": forecast,
+        "is_offline": is_offline,
+        "last_fetched_at": city.last_fetched_at.isoformat() if city.last_fetched_at else None,
+    }
+
+
+def fetch_current_multi(coords):
+    if not coords:
+        return []
+
+    lats = ",".join(str(c["lat"]) for c in coords)
+    lons = ",".join(str(c["lon"]) for c in coords)
+    params = {
+        "latitude": lats,
+        "longitude": lons,
+        "current": CURRENT_FIELDS,
+        "timezone": "auto",
+    }
+
+    data = get_json(FORECAST_URL, params)
+    # open-meteo intoarce dict pentru un singur punct si lista pentru mai multe
+    items = data if isinstance(data, list) else [data]
+
+    results = []
+    for item in items:
+        cur = item.get("current", {})
+        results.append({
+            "temp": cur.get("temperature_2m"),
+            "precip": cur.get("precipitation"),
+            "wind": cur.get("wind_speed_10m"),
+            "time": cur.get("time"),
+        })
+    return results

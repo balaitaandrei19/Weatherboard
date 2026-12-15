@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WeatherBoard - Harta zone</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/map.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="/">WeatherBoard</a>
+      <nav class="nav-links">
+        <a href="/">Dashboard</a>
+        <a href="/map" class="active">Harta</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <span id="status-chip" class="chip chip-loading">Se incarca...</span>
+      <span id="updated-at" class="updated-at"></span>
+      <button id="refresh-btn" class="btn-refresh" type="button">Refresh</button>
+    </div>
+  </header>
+
+  <main class="map-layout">
+    <section class="map-wrap">
+      <div class="metric-bar">
+        <button type="button" class="metric-btn active" data-metric="temp">Temperatura</button>
+        <button type="button" class="metric-btn" data-metric="precip">Precipitatii</button>
+        <button type="button" class="metric-btn" data-metric="wind">Vant</button>
+      </div>
+      <div id="map"></div>
+      <div id="legend" class="legend"></div>
+    </section>
+
+    <aside class="side-panel">
+      <div id="zone-details" class="card">
+        <h3>Selecteaza o zona</h3>
+        <p class="muted">Click pe un cerc de pe harta pentru detalii.</p>
+      </div>
+
+      <div class="card">
+        <div class="ranking-head">
+          <h3>Clasament zone</h3>
+          <select id="rank-sort" class="rank-select">
+            <option value="temp_desc">Cele mai calde</option>
+            <option value="temp_asc">Cele mai reci</option>
+            <option value="precip_desc">Cele mai ploioase</option>
+          </select>
+        </div>
+        <div id="zone-ranking" class="ranking-list">
+          <p class="muted">Se incarca...</p>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="{{ url_for('static', filename='js/map.js') }}"></script>
+</body>
+</html>
