@@ -150,6 +150,43 @@ async function showZoneDetails(zone) {
   }
 }
 
+function renderRanking(zones) {
+  const list = document.getElementById("zone-ranking");
+  const select = document.getElementById("rank-sort");
+  if (!list) return;
+
+  if (!zones.length) {
+    list.innerHTML = '<p class="muted">Fara date disponibile.</p>';
+    return;
+  }
+
+  const mode = select ? select.value : "temp_desc";
+  const sorted = [...zones].sort((a, b) => {
+    if (mode === "temp_asc") return (a.temp ?? 999) - (b.temp ?? 999);
+    if (mode === "precip_desc") return (b.precip ?? -1) - (a.precip ?? -1);
+    return (b.temp ?? -999) - (a.temp ?? -999);
+  });
+
+  list.innerHTML = "";
+  sorted.forEach((zone) => {
+    const val =
+      mode === "precip_desc"
+        ? formatValue(zone.precip, "mm")
+        : formatValue(zone.temp, "°C");
+
+    const row = document.createElement("div");
+    row.className = "rank-item";
+    row.innerHTML = `<span>${zone.name}</span><strong>${val}</strong>`;
+    row.addEventListener("click", () => {
+      map.setView([zone.lat, zone.lon], 9);
+      const circle = zoneLayers[zone.id];
+      if (circle) circle.openPopup();
+      showZoneDetails(zone);
+    });
+    list.appendChild(row);
+  });
+}
+
 function renderZones(zones) {
   lastZones = zones;
   zones.forEach((zone) => {
@@ -177,6 +214,12 @@ function renderZones(zones) {
       zoneLayers[zone.id] = circle;
     }
   });
+  renderRanking(zones);
+}
+
+const rankSelect = document.getElementById("rank-sort");
+if (rankSelect) {
+  rankSelect.addEventListener("change", () => renderRanking(lastZones));
 }
 
 document.querySelectorAll(".metric-btn").forEach((btn) => {
