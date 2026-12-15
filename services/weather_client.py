@@ -205,7 +205,9 @@ def get_city_weather(city_id, days_history=30):
     is_offline = False
     history, forecast = load_cached_records(city.id, start_date)
 
-    if not is_cache_valid(city) or (not history and not forecast):
+    missing_range = not history or history[0]["record_date"] > start_date.isoformat()
+
+    if not is_cache_valid(city) or missing_range:
         try:
             history_records = fetch_history(
                 city.latitude, city.longitude, start_date, end_date
