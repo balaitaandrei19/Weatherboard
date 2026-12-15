@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}WeatherBoard{% endblock %}</title>
+  {# Bootstrap si Chart.js sunt locale, ca pagina sa mearga si fara internet #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  {% import "_macros.html" as f %}
+  <header class="topbar">
+    <a class="brand" href="/">WeatherBoard</a>
+    <nav class="nav-links" aria-label="Navigare principala">
+      <a href="/" {% if request.path == "/" %}class="active"{% endif %}>Dashboard</a>
+      <a href="/compare" {% if request.path == "/compare" %}class="active"{% endif %}>Comparare</a>
+      <a href="/map">Harta</a>
+    </nav>
+
+    <form class="search" action="/search" method="get" role="search">
+      <input type="search" name="q" value="{{ query|default('') }}" placeholder="Cauta un oras" aria-label="Cauta un oras" required>
+      <button type="submit">Cauta</button>
+    </form>
+
+    <div class="topbar-right">
+      {% if is_offline is defined %}
+        <span class="chip {{ 'chip-offline' if is_offline else 'chip-online' }}">{{ "Offline" if is_offline else "Online" }}</span>
+      {% endif %}
+      {% if current_user.is_authenticated %}
+        <span class="user-name">{{ current_user.username }}</span>
+        <a href="/logout">Iesire</a>
+      {% else %}
+        <a href="/login">Autentificare</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <main class="page">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="alert alert-{{ {'error': 'danger', 'message': 'info'}.get(category, category) }}" role="status">{{ message }}</div>
+    {% endfor %}
+
+    {% if is_offline %}
+      <div class="alert alert-secondary" role="status">
+        Nu exista conexiune la Open-Meteo. Vezi ultimele date salvate{% if last_fetched_at %}, din
+        <time data-utc="{{ last_fetched_at }}">{{ last_fetched_at }}</time>{% endif %}.
+      </div>
+    {% endif %}
+
+    {% if triggered_alerts %}
+      <div class="alert alert-danger" role="alert">
+        <strong>Alerte active{% if city %} pentru {{ city.name }}{% endif %}</strong>
+        <ul class="alert-list">
+          {% for a in triggered_alerts %}
+            <li>{{ f.zi(a.date) }}: {{ f.metrica(a.metric)|lower }} {{ f.val(a.value, f.unitate(a.metric)) }} (prag {{ f.val(a.threshold, f.unitate(a.metric)) }})</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <script>
+    // serverul trimite ora in UTC; o afisam in ora locala a utilizatorului
+    document.querySelectorAll("time[data-utc]").forEach((el) => {
+      const d = new Date(el.dataset.utc + "Z");
+      if (!isNaN(d)) el.textContent = d.toLocaleString("ro-RO", { dateStyle: "medium", timeStyle: "short" });
+    });
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
