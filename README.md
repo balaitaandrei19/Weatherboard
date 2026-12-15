@@ -84,6 +84,28 @@ Daca PowerShell blocheaza `Activate.ps1`, ruleaza o singura data
 3. Dupa ce ai deschis cel putin doua orase, incearca „Comparare”.
 4. „Harta” arata zonele din Romania cu date live.
 
+### Cu Docker
+
+Ai nevoie de [Docker Desktop](https://www.docker.com/products/docker-desktop/) pornit.
+
+```powershell
+docker compose up --build -d
+```
+
+Aplicatia porneste la http://127.0.0.1:5000, servita de gunicorn. Baza de date sta in volumul
+`weatherboard-data`, deci se pastreaza si dupa ce containerul este oprit sau refacut.
+
+| Comanda | Ce face |
+|---|---|
+| `docker compose logs -f` | Arata jurnalul aplicatiei (iesi cu `Ctrl+C`) |
+| `docker compose ps` | Arata daca ruleaza si starea verificarii `/health` |
+| `docker compose down` | Opreste si sterge containerul (datele raman) |
+| `docker compose down -v` | La fel, dar sterge si baza de date |
+| `docker compose up --build -d` | Reconstruieste imaginea dupa ce ai modificat codul |
+
+Pentru o cheie de sesiune proprie, creeaza langa `docker-compose.yml` un fisier `.env` (este in
+`.gitignore`) cu linia `SECRET_KEY=o-cheie-lunga-si-aleatoare`.
+
 ## Configurare
 
 Setarile sunt in `config.py`; cele marcate cu variabila de mediu pot fi schimbate fara sa editezi
@@ -209,6 +231,8 @@ Weatherboard/
 ├── models.py               # User, City, WeatherRecord, AlertRule, tabela favorite_cities
 ├── preview_ui.py           # previzualizare interfata cu date demo (port 5001)
 ├── requirements.txt
+├── Dockerfile              # imaginea aplicatiei (Python 3.12 + gunicorn)
+├── docker-compose.yml      # pornire cu o singura comanda, volum pentru baza de date
 ├── data/
 │   └── zones.json          # zonele afisate pe harta
 ├── routes/
