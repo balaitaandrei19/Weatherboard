@@ -1,0 +1,21 @@
+{# Functii mici de formatare, folosite in index.html si compare.html #}
+
+{% macro val(x, unit="") -%}
+  {%- if x is none or x is undefined -%}-{%- else -%}{{ x }}{% if unit %}{{ "\u00a0" ~ unit }}{% endif %}{%- endif -%}
+{%- endmacro %}
+
+{# 2026-12-15 -> 15 dec #}
+{% macro zi(iso) -%}
+  {%- set luni = ["ian", "feb", "mar", "apr", "mai", "iun", "iul", "aug", "sep", "oct", "nov", "dec"] -%}
+  {%- set s = iso|string -%}
+  {{ s[8:10]|int }} {{ luni[s[5:7]|int - 1] }}
+{%- endmacro %}
+
+{% macro metrica(cod) -%}
+  {{ {"temp_min": "Temperatura minima", "temp_max": "Temperatura maxima",
+      "temp_mean": "Temperatura medie", "precip_sum": "Precipitatii"}.get(cod, cod) }}
+{%- endmacro %}
+
+{% macro unitate(cod) -%}
+  {{ "mm" if cod == "precip_sum" else "°C" }}
+{%- endmacro %}

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% import "_macros.html" as f %}
+{% block title %}Comparare orase - WeatherBoard{% endblock %}
+
+{% block content %}
+{% set cities = cities|default([]) %}
+{% set selected_ids = selected_ids|default([]) %}
+<div class="page-head"><h1>Comparare orase</h1></div>
+
+{% if cities|length < 2 %}
+  <section class="card">
+    <p class="muted">Ai nevoie de cel putin doua orase salvate. Cauta inca un oras din bara de sus, apoi revino aici.</p>
+  </section>
+{% else %}
+  <form class="card compare-form" action="/compare" method="get">
+    {% for i in range(4) %}
+      <label>{{ ["Oras de referinta", "Al doilea oras", "Al treilea (optional)", "Al patrulea (optional)"][i] }}
+        <select class="form-select form-select-sm" name="city_ids" {% if i < 2 %}required{% endif %}>
+          <option value="">Alege</option>
+          {% for c in cities %}
+            <option value="{{ c.id }}" {% if selected_ids[i] is defined and selected_ids[i] == c.id %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    {% endfor %}
+    <label>De la <input class="form-control form-control-sm" type="date" name="start_date" value="{{ start_date|default('') }}"></label>
+    <label>Pana la <input class="form-control form-control-sm" type="date" name="end_date" value="{{ end_date|default('') }}"></label>
+    <button class="btn btn-primary btn-sm" type="submit">Compara</button>
+  </form>
+{% endif %}
+
+{% if temp and precip %}
+  <section class="card">
+    <div class="card-head">
+      <h2>Temperatura medie zilnica</h2>
+      <div class="toggle" role="group" aria-label="Mod de afisare">
+        <button type="button" class="active" data-mode="values" aria-pressed="true">Valori</button>
+        <button type="button" data-mode="differences" aria-pressed="false">Diferenta fata de {{ temp.cities[0].name }}</button>
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="compare-temp" role="img" aria-label="Temperatura medie zilnica pentru fiecare oras. Valorile sunt si in tabelul de mai jos."></canvas></div>
+  </section>
+
+  <section class="card">
+    <h2>Precipitatii zilnice</h2>
+    <div class="chart-box"><canvas id="compare-precip" role="img" aria-label="Precipitatii zilnice pentru fiecare oras. Valorile sunt si in tabelul de mai jos."></canvas></div>
+  </section>
+
+  <section class="card">
+    <h2>Extreme si totaluri</h2>
+    <div class="table-responsive">
+      <table class="table table-sm num">
+        <thead><tr><th>Oras</th><th>Medie</th><th>Minima</th><th>Maxima</th><th>Amplitudine</th><th>Total precipitatii</th></tr></thead>
+        <tbody>
+          {% for s in summary %}
+            <tr><th>{{ s.name }}</th>
+              {% if s.stats %}
+                <td>{{ f.val(s.stats.avg_temp, "°C") }}</td><td>{{ f.val(s.stats.min_temp, "°C") }}</td><td>{{ f.val(s.stats.max_temp, "°C") }}</td><td>{{ f.val(s.stats.amplitude, "°C") }}</td><td>{{ f.val(s.stats.total_precip, "mm") }}</td>
+              {% else %}<td colspan="5">Fara date in interval</td>{% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <details>
+      <summary>Valori pe zile</summary>
+      <div class="table-responsive table-scroll">
+        <table class="table table-sm num">
+          <thead><tr><th>Zi</th>{% for c in temp.cities %}<th>{{ c.name }} (°C)</th>{% endfor %}{% for c in precip.cities %}<th>{{ c.name }} (mm)</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for d in temp.dates %}
+              {% set i = loop.index0 %}
+              <tr><th>{{ f.zi(d) }}</th>{% for c in temp.cities %}<td>{{ f.val(c["values"][i]) }}</td>{% endfor %}{% for c in precip.cities %}<td>{{ f.val(c["values"][i]) }}</td>{% endfor %}</tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if temp and precip %}
+  <script id="compare-data" type="application/json">{{ {"temp": temp, "precip": precip}|tojson }}</script>
+  <script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endif %}
+{% endblock %}
