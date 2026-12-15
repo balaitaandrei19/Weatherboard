@@ -9,7 +9,11 @@ OPERATORS = {
     ">=": operator.ge,
 }
 
-DATE_KEY = "date"
+DATE_KEY = "record_date"
+
+
+def _day_date(day):
+    return day[DATE_KEY] if DATE_KEY in day else day["date"]
 
 
 def compute_summary_stats(records):
@@ -57,7 +61,7 @@ def evaluate_alerts(rules, daily):
             if compare(value, rule["threshold"]):
                 triggered.append({
                     "rule_id": rule["id"],
-                    "date": day[DATE_KEY],
+                    "date": _day_date(day),
                     "metric": rule["metric"],
                     "value": value,
                     "threshold": rule["threshold"],
@@ -73,7 +77,7 @@ def compare_cities(cities, metric="temp_mean", start_date=None, end_date=None):
     all_dates = set()
     for city in cities:
         for day in city["daily"]:
-            all_dates.add(day[DATE_KEY])
+            all_dates.add(_day_date(day))
 
     dates = sorted(all_dates)
     if start_date is not None:
@@ -85,7 +89,7 @@ def compare_cities(cities, metric="temp_mean", start_date=None, end_date=None):
     result_cities = []
 
     for index, city in enumerate(cities):
-        by_date = {day[DATE_KEY]: day.get(metric) for day in city["daily"]}
+        by_date = {_day_date(day): day.get(metric) for day in city["daily"]}
         values = [by_date.get(d) for d in dates]
 
         if index == 0:
