@@ -279,6 +279,23 @@ body {
   border-color: #c7d2fe;
 }
 
+.alert-badge {
+  color: #dc2626;
+  font-weight: 700;
+  font-size: 11px;
+  margin-left: 6px;
+}
+
+@keyframes pulse-alert {
+  0% { stroke-opacity: 1; stroke-width: 3; }
+  50% { stroke-opacity: 0.35; stroke-width: 6; }
+  100% { stroke-opacity: 1; stroke-width: 3; }
+}
+
+.zone-alert-circle {
+  animation: pulse-alert 1.5s infinite;
+}
+
 @media (max-width: 820px) {
   .map-layout {
     grid-template-columns: 1fr;

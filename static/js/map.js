@@ -176,7 +176,8 @@ function renderRanking(zones) {
 
     const row = document.createElement("div");
     row.className = "rank-item";
-    row.innerHTML = `<span>${zone.name}</span><strong>${val}</strong>`;
+    const alertTag = zone.alert ? '<span class="alert-badge">ALERTA</span>' : "";
+    row.innerHTML = `<span>${zone.name}${alertTag}</span><strong>${val}</strong>`;
     row.addEventListener("click", () => {
       map.setView([zone.lat, zone.lon], 9);
       const circle = zoneLayers[zone.id];
@@ -194,16 +195,23 @@ function renderZones(zones) {
     const radius = (zone.radius_km || 15) * 1000;
     const color = getColorForMetric(zone, currentMetric);
 
+    const circleStyle = {
+      color: zone.alert ? "#dc2626" : color,
+      fillColor: color,
+      fillOpacity: 0.35,
+      weight: zone.alert ? 3 : 2,
+      className: zone.alert ? "zone-alert-circle" : "",
+    };
+
     if (existing) {
-      existing.setStyle({ color: color, fillColor: color });
+      existing.setStyle(circleStyle);
+      const el = existing.getElement();
+      if (el) el.classList.toggle("zone-alert-circle", Boolean(zone.alert));
       existing.setPopupContent(buildPopup(zone));
     } else {
       const circle = L.circle([zone.lat, zone.lon], {
         radius: radius,
-        color: color,
-        fillColor: color,
-        fillOpacity: 0.35,
-        weight: 2,
+        ...circleStyle,
       }).addTo(map);
 
       circle.bindPopup(buildPopup(zone));
