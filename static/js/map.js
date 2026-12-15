@@ -88,6 +88,68 @@ function buildPopup(zone) {
   `;
 }
 
+async function showZoneDetails(zone) {
+  const panel = document.getElementById("zone-details");
+  if (!panel) return;
+
+  panel.innerHTML = `
+    <h3>${zone.name}</h3>
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="stat-label">Temp</div>
+        <div class="stat-val">${formatValue(zone.temp, "°C")}</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Precip</div>
+        <div class="stat-val">${formatValue(zone.precip, "mm")}</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Vant</div>
+        <div class="stat-val">${formatValue(zone.wind, "km/h")}</div>
+      </div>
+    </div>
+    <p class="muted">Se incarca prognoza...</p>
+  `;
+
+  try {
+    const res = await fetch(`/api/map/zones/${zone.id}`, { cache: "no-store" });
+    if (!res.ok) throw new Error("detail error");
+    const data = await res.json();
+    const rows = (data.forecast || [])
+      .map(
+        (d) => `
+        <div class="forecast-row">
+          <span>${d.record_date}</span>
+          <span>${formatValue(d.temp_min, "°")} / ${formatValue(d.temp_max, "°C")}</span>
+          <span>${formatValue(d.precip_sum, "mm")}</span>
+        </div>`
+      )
+      .join("");
+
+    panel.innerHTML = `
+      <h3>${zone.name}</h3>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-label">Temp</div>
+          <div class="stat-val">${formatValue(zone.temp, "°C")}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Precip</div>
+          <div class="stat-val">${formatValue(zone.precip, "mm")}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Vant</div>
+          <div class="stat-val">${formatValue(zone.wind, "km/h")}</div>
+        </div>
+      </div>
+      <div class="forecast-list">${rows || '<p class="muted">Fara date de prognoza.</p>'}</div>
+      <a class="btn-link" href="/?city_id=${data.city_id}">Deschide dashboard</a>
+    `;
+  } catch (err) {
+    panel.querySelector(".muted").textContent = "Nu s-a putut incarca prognoza.";
+  }
+}
+
 function renderZones(zones) {
   lastZones = zones;
   zones.forEach((zone) => {
@@ -108,6 +170,10 @@ function renderZones(zones) {
       }).addTo(map);
 
       circle.bindPopup(buildPopup(zone));
+      circle.on("click", () => {
+        const latest = lastZones.find((z) => z.id === zone.id) || zone;
+        showZoneDetails(latest);
+      });
       zoneLayers[zone.id] = circle;
     }
   });
