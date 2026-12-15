@@ -1,11 +1,16 @@
+import os
+
 from flask import Flask
 from flask_login import LoginManager
 from config import Config
 from models import db, User
+from routes.auth import auth_bp
+from routes.dashboard import dashboard_bp
 from routes.map import map_bp
 
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
+login_manager.login_message = "Autentifica-te ca sa continui."
 login_manager.login_message_category = "info"
 
 
@@ -14,12 +19,17 @@ def load_user(user_id: str):
     return db.session.get(User, int(user_id))
 
 
-def create_app() -> Flask:
+def create_app(test_config=None) -> Flask:
     app = Flask(__name__)
     app.config.from_object(Config)
+    if test_config:
+        app.config.update(test_config)
+    os.makedirs(app.instance_path, exist_ok=True)
 
     db.init_app(app)
     login_manager.init_app(app)
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(dashboard_bp)
     app.register_blueprint(map_bp)
 
     @app.route("/health")
