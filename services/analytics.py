@@ -1,5 +1,17 @@
 """Functii pentru WeatherBoard."""
 
+import operator
+
+OPERATORS = {
+    "<": operator.lt,
+    "<=": operator.le,
+    ">": operator.gt,
+    ">=": operator.ge,
+}
+
+DATE_KEY = "date"
+
+
 def compute_summary_stats(records):
     if not records:
         return None
@@ -24,3 +36,30 @@ def compute_summary_stats(records):
         "amplitude": round(amplitude, 2) if amplitude is not None else None,
         "total_precip": round(sum(precips), 2),
     }
+
+
+def evaluate_alerts(rules, daily):
+    triggered = []
+
+    for rule in rules:
+        if not rule.get("is_active", True):
+            continue
+
+        compare = OPERATORS.get(rule["operator"])
+        if compare is None:
+            continue
+
+        for day in daily:
+            value = day.get(rule["metric"])
+            if value is None:
+                continue
+            if compare(value, rule["threshold"]):
+                triggered.append({
+                    "rule_id": rule["id"],
+                    "date": day[DATE_KEY],
+                    "metric": rule["metric"],
+                    "value": value,
+                    "threshold": rule["threshold"],
+                })
+
+    return triggered
