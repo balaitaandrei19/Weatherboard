@@ -1,4 +1,4 @@
-from services.analytics import compute_summary_stats, evaluate_alerts
+from services.analytics import compute_summary_stats, evaluate_alerts, compare_cities
 
 
 def test_empty_list_returns_none():
@@ -70,3 +70,28 @@ def test_missing_value_is_skipped():
 def test_unknown_operator_is_skipped():
     days = [{"date": "2026-12-18", "temp_min": -5}]
     assert evaluate_alerts([make_rule(operator="!=")], days) == []
+
+
+def make_city(city_id, name, temps):
+    return {
+        "id": city_id,
+        "name": name,
+        "daily": [{"record_date": d, "temp_mean": t} for d, t in temps],
+    }
+
+
+def test_compare_empty_list_returns_none():
+    assert compare_cities([], "temp_mean") is None
+
+
+def test_compare_reference_is_zero_and_missing_day_stays_none():
+    cities = [
+        make_city(1, "Bucuresti", [("2026-12-18", 3.0), ("2026-12-19", 4.0)]),
+        make_city(2, "Cluj", [("2026-12-18", 0.5)]),
+    ]
+    result = compare_cities(cities, "temp_mean")
+
+    assert result["dates"] == ["2026-12-18", "2026-12-19"]
+    assert result["cities"][0]["differences"] == [0.0, 0.0]
+    assert result["cities"][1]["values"] == [0.5, None]
+    assert result["cities"][1]["differences"] == [-2.5, None]
