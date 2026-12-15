@@ -6,6 +6,71 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 }).addTo(map);
 
 const zoneLayers = {};
+let currentMetric = "temp";
+let lastZones = [];
+
+function getColorForMetric(zone, metric) {
+  const val = zone[metric];
+  if (val === null || val === undefined) {
+    return "#6b7280";
+  }
+
+  if (metric === "temp") {
+    if (val <= -5) return "#1d4ed8";
+    if (val <= 2) return "#3b82f6";
+    if (val <= 10) return "#10b981";
+    if (val <= 20) return "#f59e0b";
+    return "#dc2626";
+  }
+
+  if (metric === "precip") {
+    if (val <= 0) return "#9ca3af";
+    if (val <= 1) return "#60a5fa";
+    if (val <= 5) return "#2563eb";
+    return "#1e3a8a";
+  }
+
+  // wind km/h
+  if (val < 10) return "#10b981";
+  if (val < 25) return "#f59e0b";
+  if (val < 40) return "#f97316";
+  return "#dc2626";
+}
+
+function updateLegend() {
+  const legend = document.getElementById("legend");
+  if (!legend) return;
+
+  const scales = {
+    temp: [
+      ["#1d4ed8", "≤ -5 °C"],
+      ["#3b82f6", "-4 .. 2 °C"],
+      ["#10b981", "3 .. 10 °C"],
+      ["#f59e0b", "11 .. 20 °C"],
+      ["#dc2626", "> 20 °C"],
+    ],
+    precip: [
+      ["#9ca3af", "0 mm"],
+      ["#60a5fa", "0.1 .. 1 mm"],
+      ["#2563eb", "1 .. 5 mm"],
+      ["#1e3a8a", "> 5 mm"],
+    ],
+    wind: [
+      ["#10b981", "< 10 km/h"],
+      ["#f59e0b", "10 .. 25 km/h"],
+      ["#f97316", "25 .. 40 km/h"],
+      ["#dc2626", "≥ 40 km/h"],
+    ],
+  };
+
+  const rows = scales[currentMetric] || [];
+  legend.innerHTML = rows
+    .map(
+      ([color, label]) =>
+        `<div class="legend-row"><span class="legend-swatch" style="background:${color}"></span><span>${label}</span></div>`
+    )
+    .join("");
+}
 
 function formatValue(val, unit) {
   if (val === null || val === undefined) {
@@ -24,17 +89,20 @@ function buildPopup(zone) {
 }
 
 function renderZones(zones) {
+  lastZones = zones;
   zones.forEach((zone) => {
     const existing = zoneLayers[zone.id];
     const radius = (zone.radius_km || 15) * 1000;
+    const color = getColorForMetric(zone, currentMetric);
 
     if (existing) {
+      existing.setStyle({ color: color, fillColor: color });
       existing.setPopupContent(buildPopup(zone));
     } else {
       const circle = L.circle([zone.lat, zone.lon], {
         radius: radius,
-        color: "#2563eb",
-        fillColor: "#3b82f6",
+        color: color,
+        fillColor: color,
         fillOpacity: 0.35,
         weight: 2,
       }).addTo(map);
@@ -44,6 +112,18 @@ function renderZones(zones) {
     }
   });
 }
+
+document.querySelectorAll(".metric-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".metric-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentMetric = btn.dataset.metric;
+    updateLegend();
+    renderZones(lastZones);
+  });
+});
+
+updateLegend();
 
 async function loadZones(force) {
   const url = force ? "/api/map/zones?refresh=1" : "/api/map/zones";

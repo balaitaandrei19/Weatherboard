@@ -25,7 +25,13 @@
 
   <main class="map-layout">
     <section class="map-wrap">
+      <div class="metric-bar">
+        <button type="button" class="metric-btn active" data-metric="temp">Temperatura</button>
+        <button type="button" class="metric-btn" data-metric="precip">Precipitatii</button>
+        <button type="button" class="metric-btn" data-metric="wind">Vant</button>
+      </div>
       <div id="map"></div>
+      <div id="legend" class="legend"></div>
     </section>
 
     <aside class="side-panel">
