@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% import "_macros.html" as f %}
+{% block title %}{{ city.name ~ " - " if city else "" }}WeatherBoard{% endblock %}
+
+{% block content %}
+{% if search_results is defined %}
+  <section class="card">
+    <h2>Rezultate pentru „{{ query }}”</h2>
+    {% for r in search_results %}
+      <form class="result-row" action="/city/select" method="post">
+        <input type="hidden" name="name" value="{{ r.name }}">
+        <input type="hidden" name="country" value="{{ r.country }}">
+        <input type="hidden" name="latitude" value="{{ r.latitude }}">
+        <input type="hidden" name="longitude" value="{{ r.longitude }}">
+        <span><strong>{{ r.name }}</strong>{% if r.country %}, {{ r.country }}{% endif %}
+          <span class="muted">{{ "%.2f"|format(r.latitude) }}, {{ "%.2f"|format(r.longitude) }}</span></span>
+        <button class="btn btn-primary btn-sm" type="submit">Vezi vremea</button>
+      </form>
+    {% else %}
+      <p class="muted">Niciun oras gasit. Verifica numele sau incearca denumirea in engleza.</p>
+    {% endfor %}
+  </section>
+{% endif %}
+
+{% if favorites %}
+  <nav class="favorites" aria-label="Orase favorite">
+    <span class="muted">Favorite:</span>
+    {% for c in favorites %}
+      <a href="/?city_id={{ c.id }}" {% if city and c.id == city.id %}class="active"{% endif %}>{{ c.name }}</a>
+    {% endfor %}
+  </nav>
+{% endif %}
+
+{% if city %}
+  {% set days = days|default(30) %}
+  <div class="page-head">
+    <div>
+      <h1>{{ city.name }}{% if city.country %}<span class="muted">, {{ city.country }}</span>{% endif %}</h1>
+      <p class="muted">{{ "%.4f"|format(city.latitude) }}, {{ "%.4f"|format(city.longitude) }}
+        {% if last_fetched_at %}· actualizat <time data-utc="{{ last_fetched_at }}">{{ last_fetched_at }}</time>{% endif %}</p>
+    </div>
+    <div class="head-actions">
+      {% if current_user.is_authenticated %}
+        <form action="/favorites/toggle" method="post">
+          <input type="hidden" name="city_id" value="{{ city.id }}">
+          <button class="btn btn-outline-secondary btn-sm" type="submit">{{ "Scoate de la favorite" if is_favorite else "Adauga la favorite" }}</button>
+        </form>
+      {% endif %}
+      <a class="btn btn-primary btn-sm" href="/export/pdf?city_id={{ city.id }}&amp;days={{ days }}">Descarca PDF</a>
+    </div>
+  </div>
+
+  {# extremele prognozei se calculeaza din lista forecast, ignorand valorile lipsa #}
+  {% set f_min = forecast|map(attribute="temp_min")|reject("none")|list %}
+  {% set f_max = forecast|map(attribute="temp_max")|reject("none")|list %}
+  {% set f_prec = forecast|map(attribute="precip_sum")|reject("none")|list %}
+  <section class="kpis" aria-label="Indicatori cheie">
+    <div class="kpi">
+      {% if current_temp is defined and current_temp is not none %}
+        <span>Temperatura acum</span><strong>{{ current_temp }} °C</strong>
+      {% else %}
+        <span>Media{% if forecast %} pe {{ f.zi(forecast[0].record_date) }}{% endif %}</span><strong>{{ f.val(forecast[0].temp_mean if forecast else none, "°C") }}</strong>
+      {% endif %}
+    </div>
+    <div class="kpi"><span>Minima prognozata</span><strong>{{ f.val(f_min|min if f_min else none, "°C") }}</strong></div>
+    <div class="kpi"><span>Maxima prognozata</span><strong>{{ f.val(f_max|max if f_max else none, "°C") }}</strong></div>
+    <div class="kpi"><span>Precipitatii prognozate</span><strong>{{ f.val(f_prec|sum|round(1) if f_prec else none, "mm") }}</strong></div>
+  </section>
+
+  <nav class="range" aria-label="Interval istoric">
+    <span class="muted">Istoric:</span>
+    {% for n in [7, 14, 30, 90] %}
+      <a href="/?city_id={{ city.id }}&amp;days={{ n }}" {% if n == days %}class="active" aria-current="true"{% endif %}>{{ n }} zile</a>
+    {% endfor %}
+  </nav>
+
+  <section class="card">
+    <h2>Istoric si prognoza</h2>
+    {% if history or forecast %}
+      <div class="chart-box chart-tall"><canvas id="city-chart" role="img" aria-label="Temperaturi minime si maxime si precipitatii zilnice. Valorile sunt si in tabelele de mai jos."></canvas></div>
+    {% else %}
+      <p class="muted">Nu exista inca date salvate pentru acest oras. Reincarca pagina cand ai conexiune.</p>
+    {% endif %}
+    {% if stats %}
+      <dl class="stats">
+        <div><dt>Medie</dt><dd>{{ f.val(stats.avg_temp, "°C") }}</dd></div>
+        <div><dt>Minima</dt><dd>{{ f.val(stats.min_temp, "°C") }}</dd></div>
+        <div><dt>Maxima</dt><dd>{{ f.val(stats.max_temp, "°C") }}</dd></div>
+        <div><dt>Amplitudine</dt><dd>{{ f.val(stats.amplitude, "°C") }}</dd></div>
+        <div><dt>Total precipitatii</dt><dd>{{ f.val(stats.total_precip, "mm") }}</dd></div>
+      </dl>
+      <p class="muted">Statistici pentru ultimele {{ days }} zile de istoric.</p>
+    {% endif %}
+  </section>
+
+  <div class="columns">
+    <section class="card">
+      <h2>Prognoza pe zile</h2>
+      <div class="table-responsive">
+        <table class="table table-sm num">
+          <thead><tr><th>Zi</th><th>Min</th><th>Max</th><th>Precipitatii</th></tr></thead>
+          <tbody>
+            {% for d in forecast %}
+              <tr><th>{{ f.zi(d.record_date) }}</th><td>{{ f.val(d.temp_min, "°C") }}</td><td>{{ f.val(d.temp_max, "°C") }}</td><td>{{ f.val(d.precip_sum, "mm") }}</td></tr>
+            {% else %}
+              <tr><td colspan="4">Fara date de prognoza.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <details>
+        <summary>Tabel istoric ({{ history|length }} zile)</summary>
+        <div class="table-responsive table-scroll">
+          <table class="table table-sm num">
+            <thead><tr><th>Zi</th><th>Min</th><th>Medie</th><th>Max</th><th>Precipitatii</th></tr></thead>
+            <tbody>
+              {% for d in history|reverse %}
+                <tr><th>{{ f.zi(d.record_date) }}</th><td>{{ f.val(d.temp_min, "°C") }}</td><td>{{ f.val(d.temp_mean, "°C") }}</td><td>{{ f.val(d.temp_max, "°C") }}</td><td>{{ f.val(d.precip_sum, "mm") }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <div>
+      <section class="card">
+        <h2>Predictie statistica</h2>
+        {% if prediction %}
+          <table class="table table-sm num">
+            <thead><tr><th>Zi</th><th>Estimare medie</th><th>Open-Meteo</th></tr></thead>
+            <tbody>
+              {% for p in prediction %}
+                {% set oficial = forecast|selectattr("record_date", "equalto", p.record_date)|map(attribute="temp_mean")|first %}
+                <tr><th>{{ f.zi(p.record_date) }}</th><td>{{ f.val(p.temp_mean, "°C") }}</td><td>{{ f.val(oficial, "°C") }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <p class="muted">Calculata local din istoric (medie mobila ponderata si tendinta liniara).</p>
+        {% else %}
+          <p class="muted">Nu sunt destule zile de istoric pentru o estimare.</p>
+        {% endif %}
+      </section>
+
+      <section class="card">
+        <h2>Alerte</h2>
+        {% if current_user.is_authenticated %}
+          {% for r in alert_rules|default([]) %}
+            <div class="rule-row {{ '' if r.is_active else 'rule-off' }}">
+              <span>{{ f.metrica(r.metric) }} {{ r.operator }} {{ f.val(r.threshold, f.unitate(r.metric)) }}</span>
+              <form action="/alerts/{{ r.id }}/toggle" method="post"><button class="btn btn-link btn-sm" type="submit">{{ "Opreste" if r.is_active else "Porneste" }}</button></form>
+              <form action="/alerts/{{ r.id }}/delete" method="post"><button class="btn btn-link btn-sm text-danger" type="submit">Sterge</button></form>
+            </div>
+          {% else %}
+            <p class="muted">Nu ai nicio regula pentru {{ city.name }}.</p>
+          {% endfor %}
+          <form class="rule-form" action="/alerts/add" method="post">
+            <input type="hidden" name="city_id" value="{{ city.id }}">
+            <select class="form-select form-select-sm" name="metric" aria-label="Valoare urmarita">
+              {% for m in ["temp_min", "temp_max", "precip_sum"] %}<option value="{{ m }}">{{ f.metrica(m) }} ({{ f.unitate(m) }})</option>{% endfor %}
+            </select>
+            <select class="form-select form-select-sm" name="operator" aria-label="Conditie">
+              {% for o in ["<", "<=", ">", ">="] %}<option>{{ o }}</option>{% endfor %}
+            </select>
+            <input class="form-control form-control-sm" type="number" step="0.1" name="threshold" placeholder="Prag" aria-label="Prag" required>
+            <button class="btn btn-primary btn-sm" type="submit">Adauga</button>
+          </form>
+        {% else %}
+          <p class="muted"><a href="/login">Autentifica-te</a> ca sa primesti alerte cand prognoza trece de un prag ales de tine.</p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+{% elif search_results is not defined %}
+  <section class="card empty">
+    <h1>Alege un oras</h1>
+    <p class="muted">Cauta un oras ca sa vezi prognoza pe 7 zile si istoricul temperaturilor si al precipitatiilor.</p>
+    <form class="search search-big" action="/search" method="get">
+      <input type="search" name="q" placeholder="De exemplu, Brasov" aria-label="Numele orasului" required>
+      <button type="submit">Cauta</button>
+    </form>
+  </section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if city and (history or forecast) %}
+  <script id="city-data" type="application/json">{{ (history + forecast)|tojson }}</script>
+  <script src="{{ url_for('static', filename='vendor/chart.umd.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endif %}
+{% endblock %}
