@@ -125,11 +125,44 @@ document.querySelectorAll(".metric-btn").forEach((btn) => {
 
 updateLegend();
 
+const POLL_MS = 60000;
+
+function setStatus(isOffline, updatedAt) {
+  const chip = document.getElementById("status-chip");
+  const ts = document.getElementById("updated-at");
+
+  if (chip) {
+    chip.className = "chip " + (isOffline ? "chip-offline" : "chip-online");
+    chip.textContent = isOffline ? "Offline" : "Online";
+  }
+
+  if (ts) {
+    if (updatedAt) {
+      const timePart = updatedAt.split("T")[1] || updatedAt;
+      ts.textContent = "actualizat la " + timePart.slice(0, 5);
+    } else {
+      ts.textContent = "";
+    }
+  }
+}
+
 async function loadZones(force) {
   const url = force ? "/api/map/zones?refresh=1" : "/api/map/zones";
-  const res = await fetch(url, { cache: "no-store" });
-  const data = await res.json();
-  renderZones(data.zones || []);
+  try {
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error("http error");
+    const data = await res.json();
+    renderZones(data.zones || []);
+    setStatus(Boolean(data.is_offline), data.updated_at);
+  } catch (err) {
+    setStatus(true, null);
+  }
+}
+
+const refreshBtn = document.getElementById("refresh-btn");
+if (refreshBtn) {
+  refreshBtn.addEventListener("click", () => loadZones(true));
 }
 
 loadZones(false);
+setInterval(() => loadZones(false), POLL_MS);
