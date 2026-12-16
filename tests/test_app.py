@@ -49,6 +49,7 @@ class AppTestCase(unittest.TestCase):
         os.close(fd)
         self.app = create_app({
             "TESTING": True,
+            "WTF_CSRF_ENABLED": False,
             "SQLALCHEMY_DATABASE_URI": f"sqlite:///{self.db_path}",
         })
         self.client = self.app.test_client()

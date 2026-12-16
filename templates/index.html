@@ -7,7 +7,7 @@
   <section class="card">
     <h2>Rezultate pentru „{{ query }}”</h2>
     {% for r in search_results %}
-      <form class="result-row" action="/city/select" method="post">
+      <form class="result-row" action="/city/select" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="name" value="{{ r.name }}">
         <input type="hidden" name="country" value="{{ r.country }}">
         <input type="hidden" name="latitude" value="{{ r.latitude }}">
@@ -41,7 +41,7 @@
     </div>
     <div class="head-actions">
       {% if current_user.is_authenticated %}
-        <form action="/favorites/toggle" method="post">
+        <form action="/favorites/toggle" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="city_id" value="{{ city.id }}">
           <button class="btn btn-outline-secondary btn-sm" type="submit">{{ "Scoate de la favorite" if is_favorite else "Adauga la favorite" }}</button>
         </form>
@@ -148,13 +148,13 @@
           {% for r in alert_rules|default([]) %}
             <div class="rule-row {{ '' if r.is_active else 'rule-off' }}">
               <span>{{ f.metrica(r.metric) }} {{ r.operator }} {{ f.val(r.threshold, f.unitate(r.metric)) }}</span>
-              <form action="/alerts/{{ r.id }}/toggle" method="post"><button class="btn btn-link btn-sm" type="submit">{{ "Opreste" if r.is_active else "Porneste" }}</button></form>
-              <form action="/alerts/{{ r.id }}/delete" method="post"><button class="btn btn-link btn-sm text-danger" type="submit">Sterge</button></form>
+              <form action="/alerts/{{ r.id }}/toggle" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-link btn-sm" type="submit">{{ "Opreste" if r.is_active else "Porneste" }}</button></form>
+              <form action="/alerts/{{ r.id }}/delete" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-link btn-sm text-danger" type="submit">Sterge</button></form>
             </div>
           {% else %}
             <p class="muted">Nu ai nicio regula pentru {{ city.name }}.</p>
           {% endfor %}
-          <form class="rule-form" action="/alerts/add" method="post">
+          <form class="rule-form" action="/alerts/add" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="city_id" value="{{ city.id }}">
             <select class="form-select form-select-sm" name="metric" aria-label="Valoare urmarita">
               {% for m in ["temp_min", "temp_max", "precip_sum"] %}<option value="{{ m }}">{{ f.metrica(m) }} ({{ f.unitate(m) }})</option>{% endfor %}

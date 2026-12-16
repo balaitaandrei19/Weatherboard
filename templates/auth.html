@@ -6,7 +6,7 @@
 {% block content %}
 <section class="card auth-card">
   <h1>{{ "Cont nou" if inregistrare else "Autentificare" }}</h1>
-  <form method="post">
+  <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label class="form-label" for="username">Nume de utilizator</label>
     <input class="form-control" id="username" name="username" value="{{ request.form.get('username', '') }}" maxlength="80" autocomplete="username" required>
     {% if inregistrare %}
