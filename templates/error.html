@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Eroare {{ code }} - WeatherBoard{% endblock %}
+
+{% block content %}
+<section class="card empty">
+  <h1>{{ code }}</h1>
+  <p class="muted">{{ message }}</p>
+  <a class="btn btn-primary" href="/">Inapoi la dashboard</a>
+</section>
+{% endblock %}
