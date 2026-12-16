@@ -43,17 +43,23 @@ fara cheie API) si se salveaza in SQLite, ca aplicatia sa mearga si fara interne
   actualizata automat la 60 de secunde, cu clasament si evidentierea alertelor.
 - **Mod offline**: daca Open-Meteo nu raspunde, se afiseaza ultimele date salvate, cu un mesaj si
   ora ultimei actualizari.
+- **Securitate de baza**: parolele sunt salvate doar ca hash, formularele POST sunt protejate
+  impotriva CSRF, iar regulile de alerta pot fi modificate doar de proprietar.
+- **Pagini de eroare** simple pentru erorile 400, 404 si 500, in locul paginilor implicite Flask.
 
 ## Tehnologii
 
 | Parte | Folosit |
 |---|---|
 | Backend | Python 3, Flask 3.1, Flask-SQLAlchemy 3.1, Flask-Login 0.6 |
+| Securitate | Flask-WTF (protectie CSRF pe formulare), parole cu hash Werkzeug |
 | Baza de date | SQLite (implicit), orice baza suportata de SQLAlchemy prin `DATABASE_URL` |
 | Date meteo | Open-Meteo: geocodare, prognoza, arhiva istorica (prin `requests`) |
 | Interfata | Sabloane Jinja2, Bootstrap si Chart.js incluse local in `static/vendor/` |
 | Harta | Leaflet 1.9 si dale OpenStreetMap (incarcate de pe internet) |
 | PDF | fpdf2 |
+| Teste | pytest (ruleaza si testele `unittest`) |
+| Rulare optionala | Docker Compose si gunicorn |
 
 ## Instalare si rulare
 
@@ -113,7 +119,7 @@ codul.
 
 | Setare | Implicit | Ce face |
 |---|---|---|
-| `SECRET_KEY` (env) | `dev-secret-weatherboard-2026` | Semneaza sesiunile. **Schimba-l in productie.** |
+| `SECRET_KEY` (env) | `dev-secret-weatherboard-2026` | Semneaza sesiunile si tokenurile CSRF. **Schimba-l in productie.** |
 | `DATABASE_URL` (env) | `sqlite:///instance/weatherboard.db` | Adresa bazei de date |
 | `CACHE_TTL_MINUTES` | 60 | Cat timp sunt considerate proaspete datele unui oras |
 | `LIVE_TTL_MINUTES` | 5 | Cat timp se pastreaza in memorie datele pentru harta |
@@ -144,6 +150,9 @@ python app.py
 | `/alerts/add` | POST | Adauga o regula (`metric`, `operator`, `threshold`) | da |
 | `/alerts/<id>/toggle` | POST | Opreste sau porneste o regula proprie | da |
 | `/alerts/<id>/delete` | POST | Sterge o regula proprie | da |
+
+Toate rutele POST cer un token CSRF valid (campul ascuns `csrf_token`, prezent in formularele din
+sabloane); fara el raspunsul este eroarea 400.
 
 ### API JSON
 
@@ -201,8 +210,9 @@ internet pentru Leaflet si dale.
 - `evaluate_alerts(rules, daily)`: pentru fiecare regula activa intoarce zilele din prognoza in
   care conditia e adevarata (`<`, `<=`, `>`, `>=` fata de prag). Metrici: `temp_min`, `temp_max`,
   `precip_sum`.
-- `compare_cities(cities, metric)`: aliniaza seriile pe aceleasi zile si calculeaza diferenta
-  fata de primul oras.
+- `compare_cities(cities, metric, start_date, end_date)`: aliniaza seriile pe aceleasi zile
+  (optional doar in intervalul cerut) si calculeaza diferenta fata de primul oras; zilele lipsa
+  raman `None`.
 
 ### Predictie
 
@@ -216,6 +226,22 @@ estimare(ziua k) = medie mobila ponderata (ultimele 7 zile, zilele recente conte
 E nevoie de cel putin 7 zile de istoric; altfel pagina spune ca nu sunt destule date. Estimarea
 este doar orientativa si se afiseaza alaturi de prognoza Open-Meteo pentru comparatie.
 
+`tests/test_prediction.py` verifica predictia pe o serie liniara si face un backtesting: ascunde
+ultimele zile cunoscute, le estimeaza si masoara eroarea medie absoluta fata de valorile reale.
+
+### Securitate (CSRF)
+
+`app.py` activeaza `CSRFProtect` din Flask-WTF. Fiecare formular POST din sabloane contine
+`<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">`, iar serverul respinge cu
+eroarea 400 orice cerere POST fara un token valid. In testele din `test_app.py` verificarea este
+oprita (`WTF_CSRF_ENABLED = False`); `test_csrf.py` o porneste si verifica comportamentul real.
+
+### Pagini de eroare
+
+`app.py` inregistreaza handlere pentru erorile 400, 404 si 500, care afiseaza `templates/error.html`
+cu un mesaj clar si un link inapoi la dashboard. Erorile neprevazute (500) sunt scrise in jurnalul
+aplicatiei.
+
 ### Harta
 
 `data/zones.json` defineste zonele (id, nume, coordonate, raza). `services/live_cache.py` cere
@@ -226,7 +252,7 @@ Browserul (`static/js/map.js`) reincarca datele la fiecare 60 de secunde.
 
 ```
 Weatherboard/
-├── app.py                  # create_app(): configurare, baze de date, login, inregistrare rute
+├── app.py                  # create_app(): configurare, baze de date, login, CSRF, pagini de eroare, rute
 ├── config.py               # setari (vezi Configurare)
 ├── models.py               # User, City, WeatherRecord, AlertRule, tabela favorite_cities
 ├── preview_ui.py           # previzualizare interfata cu date demo (port 5001)
@@ -246,16 +272,20 @@ Weatherboard/
 │   ├── live_cache.py       # cache in memorie pentru harta
 │   ├── zones.py            # citirea zones.json
 │   └── pdf_exporter.py     # raportul PDF
-├── templates/              # base, index, compare, auth, map, _macros
+├── templates/              # base, index, compare, auth, map, error, _macros
 ├── static/
 │   ├── css/                # style.css (aplicatie), map.css (harta)
 │   ├── js/                 # charts.js (Chart.js), map.js (Leaflet)
 │   └── vendor/             # bootstrap.min.css, chart.umd.js
 └── tests/
-    ├── test_app.py         # rutele aplicatiei reale, Open-Meteo simulat
-    ├── test_analytics.py   # statistici si alerte
-    ├── test_map.py         # harta si cache-ul live
-    └── test_ui.py          # sabloanele (prin preview_ui) si PDF-ul
+    ├── test_app.py             # rutele aplicatiei reale, Open-Meteo simulat
+    ├── test_analytics.py       # statistici, alerte si comparatie
+    ├── test_weather_client.py  # cache, mod offline, upsert (Open-Meteo simulat)
+    ├── test_prediction.py      # predictia si backtesting cu eroare medie absoluta
+    ├── test_csrf.py            # formularele refuza cererile fara token
+    ├── test_errors.py          # paginile de eroare 400 si 404
+    ├── test_map.py             # harta si cache-ul live
+    └── test_ui.py              # sabloanele (prin preview_ui) si PDF-ul
 ```
 
 ## Baza de date
@@ -274,20 +304,26 @@ aplicatia si sterge `instance/weatherboard.db`.
 ## Teste
 
 ```powershell
-python -m unittest discover tests
-```
-
-Ruleaza testele din `test_app.py`, `test_map.py` si `test_ui.py`. Nu au nevoie de internet:
-Open-Meteo este simulat, iar fiecare test din `test_app.py` foloseste o baza de date temporara.
-
-`test_analytics.py` este scris pentru pytest:
-
-```powershell
 pip install pytest
 python -m pytest -v
 ```
 
-(`pytest` ruleaza toate testele, inclusiv cele de mai sus.)
+`pytest` ruleaza toate testele din `tests/`, atat cele scrise pentru pytest, cat si cele
+`unittest`. Nu au nevoie de internet: Open-Meteo este simulat, iar testele care folosesc baza de
+date lucreaza pe un fisier temporar, nu pe `instance/weatherboard.db`.
+
+| Fisier | Ce verifica |
+|---|---|
+| `test_analytics.py` | statistici, alerte (inclusiv valoarea egala cu pragul) si comparatie intre orase |
+| `test_weather_client.py` | cache valid sau expirat, mod offline, upsert fara duplicate |
+| `test_prediction.py` | predictia pe o serie liniara si backtesting |
+| `test_app.py` | rutele aplicatiei reale: pagini, conturi, favorite, alerte, comparatie, PDF |
+| `test_csrf.py` | formularele cer token CSRF |
+| `test_errors.py` | paginile de eroare 400 si 404 |
+| `test_map.py`, `test_ui.py` | harta, cache-ul live, sabloanele si PDF-ul |
+
+Testele mai vechi pot fi rulate si cu `python -m unittest discover tests`, dar acea comanda nu
+gaseste testele scrise pentru pytest.
 
 ## Previzualizare interfata
 
@@ -301,11 +337,13 @@ fara internet. Este utila cand lucrezi la sabloane si CSS; orice cont si parola 
 
 ## Limitari cunoscute
 
-- Formularele nu au protectie CSRF.
+- Iesirea din cont (`/logout`) este o cerere GET, deci nu este acoperita de tokenul CSRF.
 - Pe harta, regulile `temp_min` / `temp_max` sunt comparate cu temperatura curenta, nu cu
   prognoza zilei.
 - Cache-ul hartii este in memoria procesului: se pierde la repornire si nu este impartit intre
   mai multe procese.
+- Orasele sunt identificate dupa nume si tara, nu dupa un identificator extern, deci doua localitati
+  cu acelasi nume in aceeasi tara ajung in aceeasi inregistrare.
 - Predictia este un model statistic simplu, nu o prognoza meteo.
 - Serverul pornit cu `python app.py` este cel de dezvoltare Flask (`debug=True`), nu pentru
   productie.
