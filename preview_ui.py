@@ -30,6 +30,7 @@ from flask_login import LoginManager, UserMixin, login_user, logout_user
 from services.pdf_exporter import build_weather_report
 
 app = Flask(__name__)
+app.jinja_env.globals["csrf_token"] = lambda: ""
 app.secret_key = "doar-pentru-preview"
 login_manager = LoginManager(app)
 
