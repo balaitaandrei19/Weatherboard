@@ -1,5 +1,9 @@
 # WeatherBoard
 
+**Repository GitHub:** https://github.com/balaitaandrei19/Weatherboard
+
+## Descriere
+
 Aplicatie web Flask pentru vremea din orasele alese de utilizator: prognoza pe 7 zile, istoric
 pe pana la 90 de zile, statistici, predictie locala, alerte personalizate, comparatie intre orase,
 harta live a Romaniei si export PDF. Datele vin din [Open-Meteo](https://open-meteo.com/) (gratuit,
@@ -7,6 +11,7 @@ fara cheie API) si se salveaza in SQLite, ca aplicatia sa mearga si fara interne
 
 ## Cuprins
 
+- [Descriere](#descriere)
 - [Functionalitati](#functionalitati)
 - [Tehnologii](#tehnologii)
 - [Instalare si rulare](#instalare-si-rulare)
@@ -18,6 +23,9 @@ fara cheie API) si se salveaza in SQLite, ca aplicatia sa mearga si fara interne
 - [Teste](#teste)
 - [Previzualizare interfata](#previzualizare-interfata)
 - [Limitari cunoscute](#limitari-cunoscute)
+- [Echipa si contributii](#echipa-si-contributii)
+- [Dificultati intampinate si solutii](#dificultati-intampinate-si-solutii)
+- [Continutul arhivei](#continutul-arhivei)
 
 ## Functionalitati
 
@@ -347,3 +355,50 @@ fara internet. Este utila cand lucrezi la sabloane si CSS; orice cont si parola 
 - Predictia este un model statistic simplu, nu o prognoza meteo.
 - Serverul pornit cu `python app.py` este cel de dezvoltare Flask (`debug=True`), nu pentru
   productie.
+
+## Echipa si contributii
+
+Proiectul a fost lucrat pe ramuri separate (`feature/...`), integrate in `main` prin pull
+request-uri pe GitHub.
+
+| Membru | Contributie individuala |
+|---|---|
+| **Bălăiță Andrei-Ștefan** | Structura proiectului, `config.py`, modelele SQLAlchemy si `create_app()`; interfata (sablonul de baza, dashboardul cu grafice Chart.js, pagina de comparatie, autentificare), includerea locala a Bootstrap si Chart.js; exportul PDF; `preview_ui.py`; rutele pentru dashboard, comparatie, PDF si conturi; predictia temperaturii; corecturile pentru cache si cheia de data din `analytics.py`; configurarea Docker; testele pentru rute si README. |
+| **Ganea Teodor-Călin** | Clientul Open-Meteo (`weather_client.py`): geocodare, prognoza, arhiva, cache in SQLite cu upsert si modul offline; harta live: `zones.json`, cache-ul in memorie, API-ul `/api/map/zones`, pagina cu Leaflet, colorarea zonelor, panoul lateral, clasamentul, reincarcarea automata si afisarea alertelor; testele hartii si sectiunea despre harta din README. |
+| **Bejinaru Denis** | Modulul de analiza (`analytics.py`): statistici, evaluarea alertelor si comparatia intre orase, cu teste; testele pentru `weather_client` (cache, offline, upsert); protectia CSRF cu Flask-WTF; paginile de eroare 400/404/500; testele de predictie cu backtesting; actualizarea README. |
+
+## Dificultati intampinate si solutii
+
+- **Nume diferite pentru campul de data.** `analytics.py` astepta cheia `date`, dar inregistrarile
+  din baza de date foloseau `record_date`, asa ca alertele si comparatia nu gaseau zilele.
+  Am introdus o functie `_day_date()` care accepta ambele forme, iar testele acopera ambele cazuri.
+- **Cache care nu acoperea intervalul cerut.** Dupa ce un oras era vazut pe 7 zile, cererea pentru
+  90 de zile intorcea tot 7 zile, pentru ca datele erau considerate „proaspete”. Acum
+  `get_city_weather` verifica si daca prima zi salvata acopera inceputul intervalului si, daca nu,
+  cere din nou istoricul de la Open-Meteo.
+- **Functionare fara internet.** Daca Open-Meteo nu raspunde, aplicatia nu trebuie sa dea eroare.
+  Am salvat toate datele in SQLite, am pus un timeout scurt pe cereri si am inclus Bootstrap si
+  Chart.js local in `static/vendor/`, ca dashboardul sa mearga offline. Harta ramane dependenta de
+  internet (Leaflet si dale OpenStreetMap).
+- **Duplicate in baza de date.** Aceeasi zi putea fi salvata de mai multe ori (o data ca prognoza,
+  apoi ca valoare reala). Am adaugat o constrangere unica pe (oras, zi) si salvare prin upsert.
+- **Testarea fara API real si fara CSRF.** Testele nu trebuie sa depinda de internet, asa ca
+  Open-Meteo este simulat cu `unittest.mock`, iar baza de date este un fisier temporar. Dupa
+  adaugarea CSRF, testele de rute esuau cu 400; am oprit CSRF doar in configuratia de test si am
+  scris separat `test_csrf.py`, care verifica protectia reala.
+- **Docker cu SQLite.** Baza SQLite si cache-ul hartii sunt per proces, deci gunicorn ruleaza cu un
+  singur worker si mai multe fire. Baza sta intr-un volum Docker ca sa nu se piarda la refacerea
+  containerului, iar aplicatia ruleaza ca utilizator fara drepturi de root.
+- **Lucrul in paralel.** Fiecare functionalitate a fost facuta pe o ramura separata; cand `main`
+  avansa intre timp, am adus modificarile din `main` in ramura de lucru (merge) si am rulat testele
+  inainte de pull request.
+
+## Continutul arhivei
+
+- codul sursa complet (Python, sabloane, CSS, JavaScript, `data/zones.json`) si testele din `tests/`;
+- `requirements.txt` pentru dependinte;
+- `Dockerfile` si `docker-compose.yml` pentru build si rulare (vezi [Cu Docker](#cu-docker));
+- acest `README.md`.
+
+Folderul `instance/` (baza de date locala), mediul virtual si fisierele `.env` nu sunt incluse;
+baza se creeaza automat la prima pornire.
